@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>網址轉 QR Code 產生器</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- QR Code Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f3f4f6;
+        }
+        /* 自定義漸層背景 */
+        .custom-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        /* QR Code 容器樣式確保置中且不跑版 */
+        #qrcode img, #qrcode canvas {
+            margin: 0 auto;
+            display: block;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="custom-bg min-h-screen flex items-center justify-center p-4">
+
+    <div class="bg-white/95 backdrop-blur-sm rounded-2xl shadow-2xl w-full max-w-md overflow-hidden transition-all duration-300">
+        <!-- Header -->
+        <div class="bg-gray-50 border-b border-gray-100 p-6 text-center">
+            <h1 class="text-2xl font-bold text-gray-800 flex items-center justify-center gap-2">
+                <i class="ph-fill ph-qr-code text-indigo-600"></i>
+                QR Code 產生器
+            </h1>
+            <p class="text-gray-500 text-sm mt-1">快速將網址轉換為二維條碼</p>
+        </div>
+
+        <!-- Content -->
+        <div class="p-6 space-y-6">
+            
+            <!-- Input Section -->
+            <div class="space-y-2">
+                <label for="urlInput" class="block text-sm font-medium text-gray-700">輸入網址 (URL)</label>
+                <div class="relative">
+                    <input type="text" id="urlInput" placeholder="https://www.example.com" 
+                        class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all outline-none pl-10"
+                        value="">
+                    <i class="ph ph-link absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 text-lg"></i>
+                </div>
+                <p id="errorMsg" class="text-red-500 text-xs hidden flex items-center gap-1">
+                    <i class="ph-bold ph-warning-circle"></i> 請輸入有效的網址
+                </p>
+            </div>
+
+            <!-- Customization Options -->
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">前景色</label>
+                    <div class="flex items-center space-x-2 border rounded-lg p-1.5 cursor-pointer hover:bg-gray-50 transition-colors" onclick="document.getElementById('colorDark').click()">
+                        <input type="color" id="colorDark" value="#000000" class="h-6 w-6 rounded cursor-pointer border-none p-0 bg-transparent">
+                        <span class="text-sm text-gray-600">選擇顏色</span>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-500 mb-1">背景色</label>
+                    <div class="flex items-center space-x-2 border rounded-lg p-1.5 cursor-pointer hover:bg-gray-50 transition-colors" onclick="document.getElementById('colorLight').click()">
+                        <input type="color" id="colorLight" value="#ffffff" class="h-6 w-6 rounded cursor-pointer border-none p-0 bg-transparent">
+                        <span class="text-sm text-gray-600">選擇顏色</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Generate Button -->
+            <button onclick="generateQR()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-3 px-4 rounded-lg shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5 active:translate-y-0 flex items-center justify-center gap-2">
+                <i class="ph-bold ph-lightning"></i>
+                立即產生
+            </button>
+
+            <!-- Result Area -->
+            <div id="resultContainer" class="hidden animate-fade-in">
+                <div class="border-t border-gray-100 pt-6 flex flex-col items-center">
+                    <div class="bg-white p-4 rounded-xl shadow-inner border border-gray-200 mb-4 relative group">
+                        <!-- QR Code will be injected here -->
+                        <div id="qrcode" class="w-[200px] h-[200px] flex items-center justify-center"></div>
+                    </div>
+                    
+                    <div class="flex gap-3 w-full">
+                        <button onclick="downloadQR()" class="flex-1 bg-gray-800 hover:bg-gray-900 text-white py-2.5 px-4 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2">
+                            <i class="ph-bold ph-download-simple"></i>
+                            下載圖片
+                        </button>
+                        <button onclick="clearQR()" class="px-4 py-2.5 border border-gray-300 hover:bg-gray-50 text-gray-700 rounded-lg transition-colors" title="清除">
+                            <i class="ph-bold ph-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="bg-gray-50 p-3 text-center border-t border-gray-100">
+            <p class="text-xs text-gray-400">© 2024 QR Generator System</p>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="fixed top-4 right-4 bg-gray-800 text-white px-4 py-3 rounded-lg shadow-lg transform translate-x-full transition-transform duration-300 flex items-center gap-2 z-50">
+        <i class="ph-fill ph-check-circle text-green-400"></i>
+        <span id="toastMsg">操作成功</span>
+    </div>
+
+    <script>
+        let qrcodeObj = null;
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            // 監聽 Enter 鍵
+            document.getElementById('urlInput').addEventListener('keypress', function (e) {
+                if (e.key === 'Enter') {
+                    generateQR();
+                }
+            });
+        });
+
+        function generateQR() {
+            const urlInput = document.getElementById('urlInput');
+            const errorMsg = document.getElementById('errorMsg');
+            const resultContainer = document.getElementById('resultContainer');
+            const qrContainer = document.getElementById('qrcode');
+            const colorDark = document.getElementById('colorDark').value;
+            const colorLight = document.getElementById('colorLight').value;
+            
+            const url = urlInput.value.trim();
+
+            // 驗證輸入
+            if (!url) {
+                urlInput.classList.add('border-red-500', 'focus:border-red-500', 'focus:ring-red-200');
+                urlInput.classList.remove('border-gray-300', 'focus:ring-indigo-500');
+                errorMsg.classList.remove('hidden');
+                shakeElement(urlInput);
+                return;
+            }
+
+            // 重置錯誤狀態
+            urlInput.classList.remove('border-red-500', 'focus:border-red-500', 'focus:ring-red-200');
+            urlInput.classList.add('border-gray-300', 'focus:ring-indigo-500');
+            errorMsg.classList.add('hidden');
+
+            // 清除舊的 QR Code
+            qrContainer.innerHTML = '';
+            
+            // 顯示結果區域
+            resultContainer.classList.remove('hidden');
+
+            // 產生新的 QR Code
+            // 這裡使用 setTimeout 確保 DOM 渲染順暢
+            setTimeout(() => {
+                try {
+                    qrcodeObj = new QRCode(qrContainer, {
+                        text: url,
+                        width: 200,
+                        height: 200,
+                        colorDark : colorDark,
+                        colorLight : colorLight,
+                        correctLevel : QRCode.CorrectLevel.H
+                    });
+                    
+                    showToast('QR Code 已成功產生！');
+                } catch (e) {
+                    console.error(e);
+                    showToast('產生失敗，請確認網址格式');
+                }
+            }, 50);
+        }
+
+        function downloadQR() {
+            const qrContainer = document.getElementById('qrcode');
+            const img = qrContainer.querySelector('img');
+            
+            if (!img || !img.src) {
+                // 如果 img 還沒生成，嘗試找 canvas (有些瀏覽器行為不同)
+                const canvas = qrContainer.querySelector('canvas');
+                if (canvas) {
+                    triggerDownload(canvas.toDataURL("image/png"));
+                    return;
+                }
+                alert('請先產生 QR Code');
+                return;
+            }
+
+            triggerDownload(img.src);
+        }
+
+        function triggerDownload(dataUrl) {
+            const link = document.createElement('a');
+            link.download = `qrcode-${Date.now()}.png`;
+            link.href = dataUrl;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast('圖片下載已開始');
+        }
+
+        function clearQR() {
+            const urlInput = document.getElementById('urlInput');
+            const resultContainer = document.getElementById('resultContainer');
+            const qrContainer = document.getElementById('qrcode');
+
+            urlInput.value = '';
+            qrContainer.innerHTML = '';
+            resultContainer.classList.add('hidden');
+            urlInput.focus();
+        }
+
+        // 簡單的抖動動畫效果
+        function shakeElement(element) {
+            element.animate([
+                { transform: 'translateX(0)' },
+                { transform: 'translateX(-5px)' },
+                { transform: 'translateX(5px)' },
+                { transform: 'translateX(-5px)' },
+                { transform: 'translateX(5px)' },
+                { transform: 'translateX(0)' }
+            ], {
+                duration: 300
+            });
+        }
+
+        // 顯示通知
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toastMsg');
+            
+            toastMsg.innerText = message;
+            toast.classList.remove('translate-x-full');
+            
+            setTimeout(() => {
+                toast.classList.add('translate-x-full');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
